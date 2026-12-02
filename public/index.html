@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookmark Manager</title>
+<style>
+  :root {
+    --bg: #f5f7f6; --surface: #ffffff; --ink: #1c2b2a; --muted: #5d6f6d;
+    --line: #d9e2e0; --accent: #0f766e; --accent-ink: #ffffff; --danger: #b42318; --star: #c98a00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  form, .toolbar, .item { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  form { padding: 16px; display: grid; gap: 12px; margin-bottom: 20px; }
+  label { font-weight: 600; font-size: .9rem; display: grid; gap: 4px; }
+  input[type=text], input[type=url], input[type=search] {
+    font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; width: 100%; background: #fff; color: var(--ink);
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid #7cc6bf; outline-offset: 1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 8px 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  .actions { display: flex; gap: 8px; }
+  #msg { min-height: 1.4em; font-size: .9rem; color: var(--danger); margin: 0; }
+  .toolbar { padding: 12px; display: grid; gap: 10px; margin-bottom: 14px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { padding: 3px 10px; border-radius: 999px; font-size: .85rem; border: 1px solid var(--line); background: #fff; }
+  .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .item { padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
+  .item h2 { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
+  .item a { color: var(--accent); overflow-wrap: anywhere; font-size: .9rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tag { font-size: .8rem; background: #e6f1ef; color: #0b504a; padding: 1px 8px; border-radius: 999px; }
+  .star { border: none; background: none; font-size: 1.3rem; padding: 2px 6px; color: #aab8b6; }
+  .star.on { color: var(--star); }
+  .empty { text-align: center; color: var(--muted); padding: 28px 8px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bookmark Manager</h1>
+  <p class="sub">Save links, tag them, and find them again.</p>
+
+  <form id="form" novalidate>
+    <input type="hidden" id="editId">
+    <div class="row">
+      <label>Title <input type="text" id="title" maxlength="150" required></label>
+      <label>Web address <input type="url" id="url" placeholder="https://example.com" required></label>
+    </div>
+    <label>Tags (separate with commas) <input type="text" id="tags" placeholder="school, tutorials"></label>
+    <label class="check"><input type="checkbox" id="favorite"> Mark as favorite</label>
+    <p id="msg" role="alert"></p>
+    <div class="actions">
+      <button class="primary" type="submit" id="saveBtn">Save bookmark</button>
+      <button type="button" id="cancelBtn" hidden>Cancel edit</button>
+    </div>
+  </form>
+
+  <section class="toolbar" aria-label="Search and filter">
+    <input type="search" id="search" placeholder="Search by title or address" aria-label="Search bookmarks">
+    <div class="filters" id="filters"></div>
+  </section>
+
+  <ul id="list"></ul>
+</main>
+
+<script>
+const API = "/api/bookmarks";
+const $ = id => document.getElementById(id);
+let activeTag = "", onlyFav = false, allTags = new Set();
+
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+async function load() {
+  const params = new URLSearchParams();
+  if ($("search").value.trim()) params.set("q", $("search").value.trim());
+  if (activeTag) params.set("tag", activeTag);
+  if (onlyFav) params.set("favorite", "1");
+  try {
+    const items = await api("GET", API + "?" + params);
+    render(items);
+    if (!activeTag && !onlyFav && !$("search").value.trim()) {
+      allTags = new Set(items.flatMap(b => b.tags));
+    }
+    renderFilters();
+  } catch (e) { $("msg").textContent = "Cannot reach the server. Is server.py running?"; }
+}
+
+function renderFilters() {
+  const box = $("filters");
+  box.replaceChildren();
+  const make = (text, on, fn) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = text; b.onclick = fn;
+    box.appendChild(b);
+  };
+  make("All", !activeTag && !onlyFav, () => { activeTag = ""; onlyFav = false; load(); });
+  make("Favorites", onlyFav, () => { onlyFav = !onlyFav; load(); });
+  [...allTags].sort().forEach(t => make("#" + t, activeTag === t, () => { activeTag = activeTag === t ? "" : t; load(); }));
+}
+
+function render(items) {
+  const list = $("list");
+  list.replaceChildren();
+  if (!items.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "No bookmarks here yet. Add one above.";
+    list.appendChild(li);
+    return;
+  }
+  for (const b of items) {
+    const li = document.createElement("li");
+    li.className = "item";
+
+    const left = document.createElement("div");
+    const h = document.createElement("h2"); h.textContent = b.title;
+    const a = document.createElement("a"); a.href = b.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = b.url;
+    left.append(h, a);
+    if (b.tags.length) {
+      const t = document.createElement("div"); t.className = "tags";
+      b.tags.forEach(x => { const s = document.createElement("span"); s.className = "tag"; s.textContent = x; t.appendChild(s); });
+      left.appendChild(t);
+    }
+
+    const right = document.createElement("div"); right.className = "actions";
+    const star = document.createElement("button");
+    star.className = "star" + (b.favorite ? " on" : ""); star.textContent = b.favorite ? "★" : "☆";
+    star.title = b.favorite ? "Remove from favorites" : "Add to favorites";
+    star.setAttribute("aria-label", star.title);
+    star.onclick = async () => { await api("PUT", `${API}/${b.id}`, { ...b, favorite: !b.favorite }); load(); };
+    const edit = document.createElement("button"); edit.textContent = "Edit"; edit.onclick = () => startEdit(b);
+    const del = document.createElement("button"); del.textContent = "Delete"; del.className = "danger";
+    del.onclick = async () => { if (confirm(`Delete "${b.title}"?`)) { await api("DELETE", `${API}/${b.id}`); load(); } };
+    right.append(star, edit, del);
+
+    li.append(left, right);
+    list.appendChild(li);
+  }
+}
+
+function startEdit(b) {
+  $("editId").value = b.id; $("title").value = b.title; $("url").value = b.url;
+  $("tags").value = b.tags.join(", "); $("favorite").checked = b.favorite;
+  $("saveBtn").textContent = "Save changes"; $("cancelBtn").hidden = false;
+  $("title").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resetForm() {
+  $("form").reset(); $("editId").value = "";
+  $("saveBtn").textContent = "Save bookmark"; $("cancelBtn").hidden = true; $("msg").textContent = "";
+}
+
+$("cancelBtn").onclick = resetForm;
+$("search").oninput = load;
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  $("msg").textContent = "";
+  const body = { title: $("title").value, url: $("url").value, tags: $("tags").value, favorite: $("favorite").checked };
+  try {
+    const id = $("editId").value;
+    if (id) await api("PUT", `${API}/${id}`, body); else await api("POST", API, body);
+    resetForm(); activeTag = ""; onlyFav = false; $("search").value = ""; load();
+  } catch (err) { $("msg").textContent = err.message; }
+};
+
+load();
+</script>
+</body>
+</html>

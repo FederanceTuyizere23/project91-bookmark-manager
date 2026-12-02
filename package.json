@@ -1,0 +1,10 @@
+{
+  "name": "bookmark-manager",
+  "version": "1.0.0",
+  "description": "Bookmark Manager - Client Server Programming, Project 91",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}
