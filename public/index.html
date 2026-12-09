@@ -1,184 +1,328 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bookmark Manager</title>
 <style>
   :root {
-    --bg: #f5f7f6; --surface: #ffffff; --ink: #1c2b2a; --muted: #5d6f6d;
-    --line: #d9e2e0; --accent: #0f766e; --accent-ink: #ffffff; --danger: #b42318; --star: #c98a00;
+    --bg: #f4f6f6; --surface: #ffffff; --ink: #14201f; --muted: #5b6d6b; --line: #d8e1df;
+    --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: #e0f0ed; --danger: #b42318; --focus: #7cc6bf;
+  }
+  [data-theme="dark"] {
+    --bg: #0e1615; --surface: #16211f; --ink: #e7f0ee; --muted: #94a8a5; --line: #28403c;
+    --accent: #2dd4bf; --accent-ink: #06201c; --accent-soft: #1d3a36; --danger: #ff8a7a; --focus: #2dd4bf;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
-  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 1.6rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  form, .toolbar, .item { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-  form { padding: 16px; display: grid; gap: 12px; margin-bottom: 20px; }
-  label { font-weight: 600; font-size: .9rem; display: grid; gap: 4px; }
-  input[type=text], input[type=url], input[type=search] {
-    font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; width: 100%; background: #fff; color: var(--ink);
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* Top bar */
+  .topbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; padding: 12px 20px;
+    background: var(--surface); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; font-size: 1.1rem; white-space: nowrap; }
+  .search { flex: 1; max-width: 520px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .spacer { flex: 1; }
+  #menuBtn { display: none; }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 250px 1fr; gap: 24px; max-width: 1200px; margin: 0 auto; padding: 24px 20px 64px; }
+  aside { align-self: start; position: sticky; top: 76px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .nav { display: grid; gap: 4px; margin-bottom: 16px; }
+  .nav button { text-align: left; padding: 8px 10px; border: none; border-radius: 8px; background: none; }
+  .nav button[aria-current="true"] { background: var(--accent-soft); font-weight: 600; }
+  .side-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .side-head h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; }
+  .link { border: none; background: none; color: var(--accent); padding: 2px 4px; }
+  .tag-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
+  .tag-row label { flex: 1; cursor: pointer; }
+  .tag-row .count { color: var(--muted); font-size: .85rem; background: var(--bg); padding: 0 8px; border-radius: 999px; }
+  .note { color: var(--muted); font-size: .9rem; margin: 4px 0; }
+
+  /* Main */
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+  .card.pinned { border-color: var(--accent); }
+  .card-top { display: flex; gap: 10px; align-items: center; }
+  .fav { width: 32px; height: 32px; border-radius: 8px; background: var(--bg); object-fit: contain; flex: none; }
+  .card h2 { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
+  .host { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+  .badge { font-size: .75rem; background: var(--accent-soft); color: var(--ink); padding: 1px 8px; border-radius: 999px; margin-left: auto; }
+  .desc { margin: 0; overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: .8rem; background: var(--accent-soft); padding: 1px 9px; border-radius: 999px; }
+  .stats { color: var(--muted); font-size: .82rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .actions .btn { padding: 4px 10px; font-size: .85rem; }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 8px; }
+
+  /* Dialog */
+  dialog { width: min(520px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 0; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  form { display: grid; gap: 12px; padding: 20px; }
+  form h2 { margin: 0; }
+  label.field { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+  .field input, .field textarea { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%; font-weight: 400; }
+  .field textarea { resize: vertical; min-height: 80px; }
+  .hint { font-weight: 400; color: var(--muted); font-size: .8rem; }
+  #msg { color: var(--danger); min-height: 1.3em; margin: 0; font-size: .9rem; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+    padding: 8px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; padding-top: 16px; }
+    aside { position: static; display: none; }
+    aside.open { display: block; }
+    #menuBtn { display: inline-block; }
+    .brand { display: none; }
+    .search { min-width: 0; }
   }
-  input:focus-visible, button:focus-visible { outline: 3px solid #7cc6bf; outline-offset: 1px; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
-  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 8px 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-  button.danger { color: var(--danger); }
-  .actions { display: flex; gap: 8px; }
-  #msg { min-height: 1.4em; font-size: .9rem; color: var(--danger); margin: 0; }
-  .toolbar { padding: 12px; display: grid; gap: 10px; margin-bottom: 14px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .chip { padding: 3px 10px; border-radius: 999px; font-size: .85rem; border: 1px solid var(--line); background: #fff; }
-  .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .item { padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
-  .item h2 { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
-  .item a { color: var(--accent); overflow-wrap: anywhere; font-size: .9rem; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .tag { font-size: .8rem; background: #e6f1ef; color: #0b504a; padding: 1px 8px; border-radius: 999px; }
-  .star { border: none; background: none; font-size: 1.3rem; padding: 2px 6px; color: #aab8b6; }
-  .star.on { color: var(--star); }
-  .empty { text-align: center; color: var(--muted); padding: 28px 8px; }
-  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>Bookmark Manager</h1>
-  <p class="sub">Save links, tag them, and find them again.</p>
+<header class="topbar">
+  <button class="btn" id="menuBtn" aria-expanded="false" aria-controls="side">Menu</button>
+  <span class="brand">Bookmark Manager</span>
+  <input class="search" id="search" type="search" placeholder="Search by title" aria-label="Search bookmarks by title">
+  <button class="btn primary" id="addBtn">+ Add bookmark</button>
+  <button class="btn" id="themeBtn" aria-label="Toggle light or dark theme">Dark</button>
+</header>
 
-  <form id="form" novalidate>
-    <input type="hidden" id="editId">
-    <div class="row">
-      <label>Title <input type="text" id="title" maxlength="150" required></label>
-      <label>Web address <input type="url" id="url" placeholder="https://example.com" required></label>
+<div class="layout">
+  <aside id="side" aria-label="Navigation and tag filters">
+    <nav class="nav">
+      <button id="navHome" aria-current="true">Home</button>
+      <button id="navArchived">Archived</button>
+    </nav>
+    <div class="side-head"><h2>Tags</h2><button class="link" id="resetTags" hidden>Reset</button></div>
+    <div id="tagList"></div>
+  </aside>
+
+  <main>
+    <div class="head">
+      <h1 id="viewTitle">All bookmarks</h1>
+      <label>Sort by
+        <select id="sort">
+          <option value="recent">Recently added</option>
+          <option value="visited">Recently visited</option>
+          <option value="most">Most visited</option>
+        </select>
+      </label>
     </div>
-    <label>Tags (separate with commas) <input type="text" id="tags" placeholder="school, tutorials"></label>
-    <label class="check"><input type="checkbox" id="favorite"> Mark as favorite</label>
+    <div class="grid" id="grid" aria-live="polite"></div>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form id="form" novalidate>
+    <h2 id="dlgTitle">Add a bookmark</h2>
+    <input type="hidden" id="editId">
+    <label class="field">Title <input id="title" type="text" maxlength="100" required></label>
+    <label class="field">Description <textarea id="description" maxlength="280"></textarea>
+      <span class="hint" id="count">0 / 280</span></label>
+    <label class="field">Website URL <input id="url" type="url" placeholder="https://example.com" required></label>
+    <label class="field">Tags <input id="tags" type="text" placeholder="design, tools"><span class="hint">Separate tags with commas</span></label>
     <p id="msg" role="alert"></p>
-    <div class="actions">
-      <button class="primary" type="submit" id="saveBtn">Save bookmark</button>
-      <button type="button" id="cancelBtn" hidden>Cancel edit</button>
+    <div class="row">
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary" id="saveBtn">Save bookmark</button>
     </div>
   </form>
-
-  <section class="toolbar" aria-label="Search and filter">
-    <input type="search" id="search" placeholder="Search by title or address" aria-label="Search bookmarks">
-    <div class="filters" id="filters"></div>
-  </section>
-
-  <ul id="list"></ul>
-</main>
+</dialog>
+<div id="toast" role="status"></div>
 
 <script>
 const API = "/api/bookmarks";
-const $ = id => document.getElementById(id);
-let activeTag = "", onlyFav = false, allTags = new Set();
+const $ = (id) => document.getElementById(id);
+const state = { view: "home", q: "", sort: "recent", tags: new Set() };
 
+/* ---------- helpers ---------- */
 async function api(method, url, body) {
   const res = await fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined
   });
-  const data = await res.json();
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
   if (!res.ok) throw new Error(data.error || "Something went wrong.");
   return data;
 }
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+const fmt = (d) => d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Never";
+function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } }
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
 
+/* ---------- theme ---------- */
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("themeBtn").textContent = t === "dark" ? "Light" : "Dark";
+  try { localStorage.setItem("theme", t); } catch (e) {}
+}
+(function initTheme() {
+  let t = null;
+  try { t = localStorage.getItem("theme"); } catch (e) {}
+  if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  setTheme(t);
+})();
+$("themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+/* ---------- loading and rendering ---------- */
 async function load() {
-  const params = new URLSearchParams();
-  if ($("search").value.trim()) params.set("q", $("search").value.trim());
-  if (activeTag) params.set("tag", activeTag);
-  if (onlyFav) params.set("favorite", "1");
+  const p = new URLSearchParams({ archived: state.view === "archived" ? "1" : "0", sort: state.sort });
+  if (state.q) p.set("q", state.q);
+  if (state.tags.size) p.set("tags", [...state.tags].join(","));
   try {
-    const items = await api("GET", API + "?" + params);
-    render(items);
-    if (!activeTag && !onlyFav && !$("search").value.trim()) {
-      allTags = new Set(items.flatMap(b => b.tags));
-    }
-    renderFilters();
-  } catch (e) { $("msg").textContent = "Cannot reach the server. Is server.py running?"; }
+    const data = await api("GET", API + "?" + p);
+    renderTags(data.tags);
+    renderGrid(data.bookmarks);
+  } catch (e) {
+    $("grid").replaceChildren(el("p", "empty", "Cannot reach the server: " + e.message));
+  }
 }
 
-function renderFilters() {
-  const box = $("filters");
-  box.replaceChildren();
-  const make = (text, on, fn) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = text; b.onclick = fn;
-    box.appendChild(b);
-  };
-  make("All", !activeTag && !onlyFav, () => { activeTag = ""; onlyFav = false; load(); });
-  make("Favorites", onlyFav, () => { onlyFav = !onlyFav; load(); });
-  [...allTags].sort().forEach(t => make("#" + t, activeTag === t, () => { activeTag = activeTag === t ? "" : t; load(); }));
+function renderTags(tags) {
+  const box = $("tagList"); box.replaceChildren();
+  // drop selected tags that no longer exist in this view
+  const known = new Set(tags.map(t => t.tag));
+  [...state.tags].forEach(t => { if (!known.has(t)) state.tags.delete(t); });
+  if (!tags.length) box.appendChild(el("p", "note", "No tags yet."));
+  tags.forEach(({ tag, count }) => {
+    const row = el("div", "tag-row");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.id = "tag-" + tag; cb.checked = state.tags.has(tag);
+    cb.onchange = () => { cb.checked ? state.tags.add(tag) : state.tags.delete(tag); load(); };
+    const lb = el("label", "", tag); lb.htmlFor = cb.id;
+    row.append(cb, lb, el("span", "count", String(count)));
+    box.appendChild(row);
+  });
+  $("resetTags").hidden = state.tags.size === 0;
 }
 
-function render(items) {
-  const list = $("list");
-  list.replaceChildren();
+function btn(text, fn, cls = "") {
+  const b = el("button", "btn " + cls, text); b.type = "button"; b.onclick = fn; return b;
+}
+
+function renderGrid(items) {
+  const grid = $("grid"); grid.replaceChildren();
   if (!items.length) {
-    const li = document.createElement("li");
-    li.className = "empty";
-    li.textContent = "No bookmarks here yet. Add one above.";
-    list.appendChild(li);
-    return;
+    const msg = state.q || state.tags.size ? "No bookmarks match your search or filters."
+      : state.view === "archived" ? "No archived bookmarks." : "No bookmarks yet. Click “Add bookmark” to save your first one.";
+    grid.appendChild(el("p", "empty", msg)); return;
   }
   for (const b of items) {
-    const li = document.createElement("li");
-    li.className = "item";
+    const card = el("article", "card" + (b.pinned ? " pinned" : ""));
 
-    const left = document.createElement("div");
-    const h = document.createElement("h2"); h.textContent = b.title;
-    const a = document.createElement("a"); a.href = b.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = b.url;
-    left.append(h, a);
+    const top = el("div", "card-top");
+    const img = document.createElement("img");
+    img.className = "fav"; img.alt = ""; img.loading = "lazy";
+    img.src = "https://www.google.com/s2/favicons?sz=64&domain=" + encodeURIComponent(host(b.url));
+    img.onerror = () => { img.style.visibility = "hidden"; };
+    const titles = el("div");
+    titles.append(el("h2", "", b.title), el("div", "host", host(b.url)));
+    top.append(img, titles);
+    if (b.pinned) top.appendChild(el("span", "badge", "Pinned"));
+    card.appendChild(top);
+
+    if (b.description) card.appendChild(el("p", "desc", b.description));
     if (b.tags.length) {
-      const t = document.createElement("div"); t.className = "tags";
-      b.tags.forEach(x => { const s = document.createElement("span"); s.className = "tag"; s.textContent = x; t.appendChild(s); });
-      left.appendChild(t);
+      const t = el("div", "tags"); b.tags.forEach(x => t.appendChild(el("span", "chip", x))); card.appendChild(t);
     }
+    const stats = el("div", "stats");
+    stats.append(el("span", "", b.view_count + (b.view_count === 1 ? " view" : " views")),
+      el("span", "", "Last visited: " + fmt(b.last_visited)), el("span", "", "Added: " + fmt(b.created_at)));
+    card.appendChild(stats);
 
-    const right = document.createElement("div"); right.className = "actions";
-    const star = document.createElement("button");
-    star.className = "star" + (b.favorite ? " on" : ""); star.textContent = b.favorite ? "★" : "☆";
-    star.title = b.favorite ? "Remove from favorites" : "Add to favorites";
-    star.setAttribute("aria-label", star.title);
-    star.onclick = async () => { await api("PUT", `${API}/${b.id}`, { ...b, favorite: !b.favorite }); load(); };
-    const edit = document.createElement("button"); edit.textContent = "Edit"; edit.onclick = () => startEdit(b);
-    const del = document.createElement("button"); del.textContent = "Delete"; del.className = "danger";
-    del.onclick = async () => { if (confirm(`Delete "${b.title}"?`)) { await api("DELETE", `${API}/${b.id}`); load(); } };
-    right.append(star, edit, del);
-
-    li.append(left, right);
-    list.appendChild(li);
+    const act = el("div", "actions");
+    act.append(
+      btn("Visit", () => visit(b)),
+      btn("Copy URL", () => copyUrl(b)),
+      ...(b.archived ? [] : [btn(b.pinned ? "Unpin" : "Pin", () => patch(b.id, { pinned: !b.pinned }, b.pinned ? "Unpinned" : "Pinned"))]),
+      btn("Edit", () => openDialog(b)),
+      btn(b.archived ? "Restore" : "Archive", () => patch(b.id, { archived: !b.archived }, b.archived ? "Restored" : "Archived")),
+      ...(b.archived ? [btn("Delete", () => remove(b), "danger")] : [])
+    );
+    card.appendChild(act);
+    grid.appendChild(card);
   }
 }
 
-function startEdit(b) {
-  $("editId").value = b.id; $("title").value = b.title; $("url").value = b.url;
-  $("tags").value = b.tags.join(", "); $("favorite").checked = b.favorite;
-  $("saveBtn").textContent = "Save changes"; $("cancelBtn").hidden = false;
-  $("title").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+/* ---------- actions ---------- */
+async function patch(id, body, message) {
+  try { await api("PATCH", `${API}/${id}`, body); toast(message); load(); } catch (e) { toast(e.message); }
+}
+async function visit(b) {
+  window.open(b.url, "_blank", "noopener,noreferrer");
+  try { await api("PATCH", `${API}/${b.id}`, { visit: true }); load(); } catch (e) {}
+}
+async function copyUrl(b) {
+  try { await navigator.clipboard.writeText(b.url); toast("URL copied"); }
+  catch (e) { toast("Could not copy. Copy it manually: " + b.url); }
+}
+async function remove(b) {
+  if (!confirm(`Delete "${b.title}" permanently?`)) return;
+  try { await api("DELETE", `${API}/${b.id}`); toast("Deleted"); load(); } catch (e) { toast(e.message); }
 }
 
-function resetForm() {
-  $("form").reset(); $("editId").value = "";
-  $("saveBtn").textContent = "Save bookmark"; $("cancelBtn").hidden = true; $("msg").textContent = "";
+/* ---------- navigation, search, sort ---------- */
+function setView(v) {
+  state.view = v; state.tags.clear();
+  $("navHome").setAttribute("aria-current", v === "home");
+  $("navArchived").setAttribute("aria-current", v === "archived");
+  $("viewTitle").textContent = v === "home" ? "All bookmarks" : "Archived bookmarks";
+  $("side").classList.remove("open"); $("menuBtn").setAttribute("aria-expanded", "false");
+  load();
 }
+$("navHome").onclick = () => setView("home");
+$("navArchived").onclick = () => setView("archived");
+$("resetTags").onclick = () => { state.tags.clear(); load(); };
+$("sort").onchange = (e) => { state.sort = e.target.value; load(); };
+let timer;
+$("search").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); load(); }, 250); };
+$("menuBtn").onclick = () => {
+  const open = $("side").classList.toggle("open"); $("menuBtn").setAttribute("aria-expanded", String(open));
+};
 
-$("cancelBtn").onclick = resetForm;
-$("search").oninput = load;
-
-$("form").onsubmit = async e => {
-  e.preventDefault();
-  $("msg").textContent = "";
-  const body = { title: $("title").value, url: $("url").value, tags: $("tags").value, favorite: $("favorite").checked };
+/* ---------- add / edit dialog ---------- */
+function openDialog(b) {
+  $("form").reset(); $("msg").textContent = "";
+  $("editId").value = b ? b.id : "";
+  $("dlgTitle").textContent = b ? "Edit bookmark" : "Add a bookmark";
+  $("saveBtn").textContent = b ? "Save changes" : "Save bookmark";
+  if (b) { $("title").value = b.title; $("description").value = b.description; $("url").value = b.url; $("tags").value = b.tags.join(", "); }
+  $("count").textContent = $("description").value.length + " / 280";
+  $("dlg").showModal(); $("title").focus();
+}
+$("addBtn").onclick = () => openDialog(null);
+$("cancelBtn").onclick = () => $("dlg").close();
+$("description").oninput = () => { $("count").textContent = $("description").value.length + " / 280"; };
+$("form").onsubmit = async (e) => {
+  e.preventDefault(); $("msg").textContent = "";
+  const body = { title: $("title").value, description: $("description").value, url: $("url").value, tags: $("tags").value };
   try {
     const id = $("editId").value;
     if (id) await api("PUT", `${API}/${id}`, body); else await api("POST", API, body);
-    resetForm(); activeTag = ""; onlyFav = false; $("search").value = ""; load();
+    $("dlg").close(); toast(id ? "Changes saved" : "Bookmark added"); load();
   } catch (err) { $("msg").textContent = err.message; }
 };
 
