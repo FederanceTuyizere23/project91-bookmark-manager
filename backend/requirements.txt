@@ -3,3 +3,4 @@ psycopg[binary]>=3.2
 PyJWT[crypto]>=2.9
 dj-database-url>=2.2
 django-cors-headers>=4.4
+gunicorn>=22.0
