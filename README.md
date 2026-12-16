@@ -1,44 +1,39 @@
 # Bookmark Manager (Project 91)
 
-Client-Server Programming assignment by TUYIZERE Federance.
-Features follow the Frontend Mentor "Bookmark manager app" challenge.
+Client-Server Programming CAT by TUYIZERE Federance.
 
-## Features
-- Add bookmarks with title, description, website URL and tags
-- View bookmark details: favicon, title, URL, description, tags, view count, last visited date, date added
-- Search by title, filter by one or several tags (sidebar), reset filters
-- Pin / unpin, archive / restore, edit, delete archived bookmarks
-- Copy URL to clipboard, visit a site (counts views and last visit)
-- Sort by recently added, recently visited, most visited
-- Light and dark theme, responsive layout (sidebar becomes a menu on small screens)
-- Server-side validation with clear error messages
+## Live links
+- Frontend: https://project91-bookmark-manager-jvd4.vercel.app
+- Backend API health check: https://project91-bookmark-manager.onrender.com/api/health
+- Note: the backend runs on a free plan and sleeps when idle. The first request can take up to a minute.
 
 ## Architecture
-- **Client:** `public/index.html` (HTML, CSS, JavaScript). Calls the API with `fetch()`.
-- **Server:** serverless functions in `api/` (Node.js), hosted on Vercel.
-- **Database:** PostgreSQL (Neon, connected through the Vercel Marketplace). The `bookmarks` table is created and upgraded automatically.
+- Frontend: Next.js (folder `frontend`), deployed on Vercel
+- Backend: Django API (folder `backend`), deployed on Render
+- Database and login: Supabase (Postgres with Row Level Security, Supabase Auth). SQL scripts in `database/`
 
-## REST API
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | /api/bookmarks?archived=0&q=&tags=a,b&sort=recent | List, search, filter, sort (also returns tag counts) |
-| POST | /api/bookmarks | Create |
-| PUT | /api/bookmarks/{id} | Edit title, description, URL, tags |
-| PATCH | /api/bookmarks/{id} | Pin / unpin, archive / restore, record a visit |
-| DELETE | /api/bookmarks/{id} | Delete permanently |
+## Features
+- Anyone can create their own account with the Sign up form, then log in (Supabase Auth, role: user)
+- Create, list, view, edit and delete bookmarks (title, URL, folder)
+- Folder sidebar with search, sorting and pagination
+- Analytics: bookmarks per folder
+- Server rules: URL validation, duplicate detection, 400 for bad input, 404 for missing records
+- Each user only sees their own data
+- Loading, empty and error states
 
-## Project structure
-```
-api/bookmarks/index.js   GET list, POST create
-api/bookmarks/[id].js    PUT edit, PATCH pin/archive/visit, DELETE
-lib/db.js                PostgreSQL connection + table creation/upgrade
-lib/helpers.js           validation and JSON formatting
-public/index.html        the client page
-package.json             dependency: pg
-```
+## API endpoints
+All under `/api`. A login token is required except for `/health`.
 
-## Deploy
-1. Push this folder to a GitHub repository.
-2. On vercel.com choose Add New > Project, import the repository, and click Deploy.
-3. Add a Neon Postgres database from the Vercel Marketplace and connect it to the project. This adds the `DATABASE_URL` variable.
-4. Redeploy and open the project URL.
+- GET /health
+- GET /me
+- GET, POST /folders
+- GET, POST /bookmarks
+- GET, PATCH, DELETE /bookmarks/{id}
+- GET /analytics/bookmarks-per-folder
+
+## Testing
+See `backend/CURL_TESTS.md` for the curl commands and `ANSWERS.md` for the written answers.
+
+## Run locally
+- Backend: copy `backend/.env.example` to `backend/.env`, then run `pip install -r requirements.txt` and `python manage.py runserver 8000`.
+- Frontend: copy `frontend/.env.example` to `frontend/.env.local`, then run `npm install` and `npm run dev`.
